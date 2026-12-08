@@ -1,0 +1,299 @@
+<title>Radio GTA IV</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Reproductor tipo iPod para emisoras de radio de GTA IV con tus propias canciones.">
+<meta name="theme-color" content="#2c4f8c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Concepto: reproductor de bolsillo con pantalla LCD arriba y cruceta de clic abajo. */
+:root{
+  --bg:#dcdce0; --body:#f5f5f7; --body-edge:#cfcfd5;
+  --lcd:#c5d3bf; --lcd-ink:#1f2a1c; --lcd-dim:#4e5c4a; --sel:#2c4f8c;
+  --ink:#1c1c1e; --muted:#5a5a62; --accent:#2c4f8c;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-block:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.device{
+  max-width:340px; margin:0 auto; background:var(--body);
+  border-radius:28px; padding:22px 22px 24px;
+  box-shadow:0 1px 0 #fff inset, 0 0 0 1px var(--body-edge), 0 14px 30px rgba(0,0,0,.12);
+}
+.brand{font:600 11px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;margin:0 0 12px}
+.screen{
+  background:var(--lcd); border:6px solid #2b2b2e; border-radius:8px;
+  height:236px; overflow:hidden; display:flex; flex-direction:column;
+  box-shadow:inset 0 0 12px rgba(0,0,0,.25);
+}
+.bar{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:4px 8px; background:linear-gradient(#b4c4ac,#a6b89f);
+  color:var(--lcd-ink); font:600 12px/1.2 "Space Grotesk",Inter,sans-serif;
+  border-bottom:1px solid #8ea086;
+}
+.bar .state{font-weight:500;font-size:11px}
+.rows{flex:1; display:flex; flex-direction:column; padding:2px 0; min-height:0}
+.row{
+  display:flex; justify-content:space-between; gap:8px;
+  padding:4px 10px; color:var(--lcd-ink); min-width:0;
+}
+.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.row span:last-child{flex:none;font-size:11px;color:var(--lcd-dim)}
+.row.sel{background:var(--sel); color:#fff}
+.row.sel span:last-child{color:#dfe6f5}
+.row.add{font-style:italic}
+.np{flex:1; padding:12px 12px 10px; display:flex; flex-direction:column; gap:8px; color:var(--lcd-ink); min-height:0}
+.np .st{font-size:11px;color:var(--lcd-dim);text-transform:uppercase;letter-spacing:.08em}
+.np .tt{font:600 17px/1.25 "Space Grotesk",Inter,sans-serif; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; word-break:break-word}
+.bar-prog{height:6px; background:#9bab94; border-radius:3px; overflow:hidden; margin-top:auto}
+.bar-prog i{display:block; height:100%; width:0; background:#1f2a1c}
+.times{display:flex; justify-content:space-between; font:500 11px/1 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums; color:var(--lcd-dim)}
+.wheel-wrap{position:relative; width:240px; height:240px; margin:20px auto 0}
+.wheel{
+  position:absolute; inset:0; border-radius:50%; touch-action:none; user-select:none;
+  background:radial-gradient(circle at 50% 30%, #ffffff, #ececf0 62%, #d7d7dd);
+  box-shadow:0 0 0 1px #c3c3ca, 0 6px 14px rgba(0,0,0,.12) inset;
+}
+.zone{
+  position:absolute; background:none; border:0; padding:6px; cursor:pointer;
+  color:#3a3a40; font:600 13px/1 Inter,system-ui,sans-serif; letter-spacing:.04em;
+}
+.zone:active{color:var(--accent)}
+.z-menu{top:14px; left:50%; transform:translateX(-50%)}
+.z-next{right:14px; top:50%; transform:translateY(-50%)}
+.z-play{bottom:14px; left:50%; transform:translateX(-50%)}
+.z-prev{left:14px; top:50%; transform:translateY(-50%)}
+.center{
+  position:absolute; left:50%; top:50%; width:90px; height:90px; margin:-45px 0 0 -45px;
+  border-radius:50%; border:1px solid #c6c6cd; cursor:pointer;
+  background:radial-gradient(circle at 50% 30%, #ffffff, #e6e6eb);
+  color:#2e2e34; font:600 13px/1 Inter,system-ui,sans-serif; letter-spacing:.06em;
+  box-shadow:0 2px 6px rgba(0,0,0,.12);
+}
+.center:active{background:#dcdce3}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.hint{font-size:12px;color:var(--muted);text-align:center;margin:14px 0 0}
+.hidden-input{display:none}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="device">
+  <p class="brand">Radio · GTA IV</p>
+  <div class="screen" id="screen" role="region" aria-label="Pantalla"></div>
+
+  <div class="wheel-wrap">
+    <div class="wheel" id="wheel" aria-label="Cruceta">
+      <button class="zone z-menu" id="bMenu" aria-label="Menú">MENÚ</button>
+      <button class="zone z-next" id="bNext" aria-label="Siguiente canción">⏭</button>
+      <button class="zone z-play" id="bPlay" aria-label="Reproducir o pausar">⏯</button>
+      <button class="zone z-prev" id="bPrev" aria-label="Canción anterior">⏮</button>
+      <button class="center" id="bSel" aria-label="Seleccionar">OK</button>
+    </div>
+  </div>
+  <p class="hint">Gira la cruceta para moverte. OK para entrar. MENÚ para volver.</p>
+  <input type="file" id="file" class="hidden-input" accept="audio/*" multiple>
+</div>
+
+<script>
+/* ---------- Emisoras: edita esta lista si quieres. Las canciones se añaden desde la app. ---------- */
+const STATIONS = [
+  { name: 'Liberty Rock Radio', tracks: [] },
+  { name: 'Vladivostok FM',     tracks: [] },
+  { name: 'Massive B',          tracks: [] },
+  { name: 'The Vibe 98.8',      tracks: [] },
+  { name: 'Electro-Choc',       tracks: [] },
+  { name: 'Tuff Gong',          tracks: [] },
+  { name: 'Radio Broker',       tracks: [] },
+  { name: 'Fusion FM',          tracks: [] },
+];
+const WHEEL_STEP = 25; // grados de giro por cada movimiento
+
+const $ = id => document.getElementById(id);
+const audio = new Audio();
+const state = { view: 'stations', idx: 0, st: 0, playing: null, volume: 0.8 };
+audio.volume = state.volume;
+
+function fmt(s){ if(!isFinite(s)) return '--:--'; const m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+String(r).padStart(2,'0'); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+function currentItems(){
+  if (state.view === 'stations') return STATIONS.map(s => ({ label: s.name, meta: s.tracks.length + ' pistas' }));
+  if (state.view === 'tracks') {
+    const tr = STATIONS[state.st].tracks;
+    return [...tr.map((t,i) => ({ label: (i+1)+'. '+t.title, meta: '' })),
+            { label: '+ Añadir canciones…', meta: '', add: true }];
+  }
+  return [];
+}
+
+function render(){
+  const scr = $('screen'); scr.textContent = '';
+  const bar = document.createElement('div'); bar.className = 'bar';
+  const title = document.createElement('span');
+  const state_ = document.createElement('span'); state_.className = 'state';
+  if (state.view === 'stations') title.textContent = 'Emisoras';
+  else if (state.view === 'tracks') title.textContent = STATIONS[state.st].name;
+  else title.textContent = 'Ahora suena';
+  state_.textContent = state.playing ? (audio.paused ? 'Pausa' : '▶') : '';
+  bar.append(title, state_);
+  scr.append(bar);
+
+  if (state.view === 'now') {
+    const np = document.createElement('div'); np.className = 'np';
+    const st = document.createElement('div'); st.className = 'st';
+    st.textContent = state.playing ? STATIONS[state.playing.st].name : '';
+    const tt = document.createElement('div'); tt.className = 'tt';
+    tt.textContent = state.playing ? STATIONS[state.playing.st].tracks[state.playing.ti].title : 'Nada sonando';
+    const prog = document.createElement('div'); prog.className = 'bar-prog';
+    const fill = document.createElement('i');
+    fill.style.width = (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%';
+    prog.append(fill);
+    const times = document.createElement('div'); times.className = 'times';
+    const t1 = document.createElement('span'); t1.textContent = fmt(audio.currentTime);
+    const t2 = document.createElement('span'); t2.textContent = 'Volumen ' + Math.round(state.volume*100) + '%';
+    const t3 = document.createElement('span'); t3.textContent = fmt(audio.duration);
+    times.append(t1, t2, t3);
+    np.append(st, tt, prog, times);
+    scr.append(np);
+    return;
+  }
+
+  const items = currentItems();
+  const rows = document.createElement('div'); rows.className = 'rows';
+  const start = clamp(state.idx - 2, 0, Math.max(0, items.length - 5));
+  items.slice(start, start + 5).forEach((it, k) => {
+    const i = start + k;
+    const row = document.createElement('div');
+    row.className = 'row' + (i === state.idx ? ' sel' : '') + (it.add ? ' add' : '');
+    const a = document.createElement('span'); a.textContent = it.label;
+    const b = document.createElement('span'); b.textContent = it.meta;
+    row.append(a, b);
+    rows.append(row);
+  });
+  scr.append(rows);
+}
+
+function play(st, ti){
+  const t = STATIONS[st].tracks[ti];
+  if (!t) return;
+  state.playing = { st, ti };
+  audio.src = t.url;
+  audio.play().catch(() => {});
+  render();
+}
+
+function togglePlay(){
+  if (!state.playing) {
+    const tr = STATIONS[state.st].tracks;
+    if (tr.length) play(state.st, 0);
+    return;
+  }
+  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+  render();
+}
+
+function skip(dir){
+  if (!state.playing) return;
+  const tr = STATIONS[state.playing.st].tracks;
+  if (dir < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; }
+  const next = state.playing.ti + dir;
+  if (next >= 0 && next < tr.length) play(state.playing.st, next);
+}
+
+function select(){
+  if (state.view === 'stations') {
+    state.st = state.idx; state.view = 'tracks'; state.idx = 0; render();
+    return;
+  }
+  if (state.view === 'tracks') {
+    const tr = STATIONS[state.st].tracks;
+    if (state.idx >= tr.length) { $('file').click(); return; }
+    play(state.st, state.idx);
+    state.view = 'now'; render();
+    return;
+  }
+  togglePlay();
+}
+
+function back(){
+  if (state.view === 'now') { state.view = 'tracks'; state.idx = state.playing && state.playing.st === state.st ? state.playing.ti : 0; }
+  else if (state.view === 'tracks') { state.view = 'stations'; state.idx = state.st; }
+  render();
+}
+
+function wheelStep(dir){
+  if (state.view === 'now') {
+    state.volume = clamp(Math.round((state.volume + 0.05*dir)*100)/100, 0, 1);
+    audio.volume = state.volume;
+  } else {
+    const n = currentItems().length;
+    state.idx = clamp(state.idx + dir, 0, Math.max(0, n-1));
+  }
+  render();
+}
+
+/* ---------- Cruceta: giro con el dedo o el ratón ---------- */
+const wheel = $('wheel');
+let lastAngle = null, acc = 0;
+function angleOf(e){
+  const r = wheel.getBoundingClientRect();
+  return Math.atan2(e.clientY - (r.top + r.height/2), e.clientX - (r.left + r.width/2)) * 180 / Math.PI;
+}
+wheel.addEventListener('pointerdown', e => { lastAngle = angleOf(e); acc = 0; });
+wheel.addEventListener('pointermove', e => {
+  if (lastAngle === null) return;
+  const a = angleOf(e);
+  let d = a - lastAngle;
+  if (d > 180) d -= 360; if (d < -180) d += 360;
+  lastAngle = a; acc += d;
+  while (acc >= WHEEL_STEP) { acc -= WHEEL_STEP; wheelStep(1); }
+  while (acc <= -WHEEL_STEP) { acc += WHEEL_STEP; wheelStep(-1); }
+});
+const endWheel = () => { lastAngle = null; };
+wheel.addEventListener('pointerup', endWheel);
+wheel.addEventListener('pointerleave', endWheel);
+wheel.addEventListener('pointercancel', endWheel);
+
+/* ---------- Botones ---------- */
+$('bSel').addEventListener('click', select);
+$('bMenu').addEventListener('click', back);
+$('bPlay').addEventListener('click', togglePlay);
+$('bNext').addEventListener('click', () => skip(1));
+$('bPrev').addEventListener('click', () => skip(-1));
+
+/* ---------- Añadir canciones desde tu equipo ---------- */
+$('file').addEventListener('change', e => {
+  const files = Array.from(e.target.files || []);
+  const st = STATIONS[state.st];
+  files.forEach(f => st.tracks.push({ title: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
+  e.target.value = '';
+  state.idx = 0;
+  render();
+});
+
+/* ---------- Audio ---------- */
+audio.addEventListener('ended', () => {
+  if (!state.playing) return;
+  const tr = STATIONS[state.playing.st].tracks;
+  if (state.playing.ti + 1 < tr.length) play(state.playing.st, state.playing.ti + 1);
+  else { state.playing = null; render(); }
+});
+audio.addEventListener('timeupdate', () => { if (state.view === 'now') render(); });
+audio.addEventListener('play', render);
+audio.addEventListener('pause', render);
+
+render();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
